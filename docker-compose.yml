@@ -1,3 +1,4 @@
+---
 # Remote syslog collector — receives TLS syslog (RFC 5425) from monitored hosts
 #
 # Runs on a SEPARATE machine (log server or spare host). Accepts RFC 5424
@@ -26,10 +27,10 @@ services:
       - no-new-privileges:true
     volumes:
       - ./syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf:ro
-      - ./tls:/etc/syslog-ng/tls:ro      # CA cert, server cert + key
+      - ./tls:/etc/syslog-ng/tls:ro # CA cert, server cert + key
       - syslog_data:/var/log/remote
     ports:
-      - "6514:6514"     # RFC 5425 syslog-over-TLS — open this in the firewall
+      - "6514:6514" # RFC 5425 syslog-over-TLS — open this in the firewall
     healthcheck:
       test: ["CMD", "syslog-ng-ctl", "stats"]
       interval: 30s
