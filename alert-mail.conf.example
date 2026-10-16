@@ -1,0 +1,18 @@
+# Settings of the collector's alert-mailer (copy to alert-mail.conf).
+# KEY=value lines, as /etc/host-alert.conf on the hosts.
+
+# Sender: your SMTP account, or an alias the provider lets you send as.
+ALERT_FROM=alerts@example.com
+
+# Added in front of every subject.
+ALERT_SUBJECT_PREFIX='[ALERT]'
+
+# Who receives the alerts: the same list as the hosts' alert_email (every
+# admin with an email address and alert_level security or all).
+ALERT_TO_SECURITY='admin1@example.com, admin2@example.com'
+
+# Who may receive an alert addressed to someone by name (project admins).
+# Addresses, or @domain for a whole domain. Any other address is replaced
+# by ALERT_TO_SECURITY: a compromised host must not be able to use this
+# collector to mail anyone it likes.
+ALERT_TO_ALLOWED='@example.com'

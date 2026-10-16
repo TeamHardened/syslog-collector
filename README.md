@@ -9,7 +9,9 @@ Monitored host                         Log server
 ──────────────────────────────────     ──────────────────────────────
 syslog-ng (logging role)               syslog-ng :6514
   forwards auth, kern, auditd,           → /var/log/remote/<host>/<date>.log
-  daemon.warn+ over TLS
+  daemon.warn+, alerts over TLS          → /var/log/remote/host-alerts/<date>.log
+                                       alert-mailer (optional)
+                                         → one summary email per alert
 ```
 
 Storing logs off-host means an attacker who compromises a monitored server
@@ -52,9 +54,9 @@ vault_syslog_client_cert: |
   ...client certificate for this monitored host...
   -----END CERTIFICATE-----
 vault_syslog_client_key: |
-  -----BEGIN OPENSSH PRIVATE KEY-----
+  -----BEGIN PRIVATE KEY-----
   ...
-  -----END OPENSSH PRIVATE KEY-----
+  -----END PRIVATE KEY-----
 ```
 
 And in `advanced.yml`:
@@ -74,24 +76,31 @@ certificates for each monitored host (if using mTLS).
 
 ```bash
 mkdir -p tls
+NAME=syslog.example.com   # exactly what the hosts set as syslog_remote_host
+                          # (for an address: use IP:100.x.x.x below instead of DNS:)
 
-# Generate a CA key and self-signed certificate (10-year validity)
-openssl genrsa -out tls/ca.key 4096
-openssl req -new -x509 -days 3650 -key tls/ca.key -out tls/ca.crt \
-  -subj "/CN=Syslog Collector CA"
+# The CA: ECDSA P-384, five years, marked as a CA that may only sign
+# certificates (verifiers such as Python 3.13+ refuse a CA without these).
+openssl req -x509 -new -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes \
+  -keyout tls/ca.key -out tls/ca.crt -days 1825 -subj "/CN=Syslog Collector CA" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign"
 
-# Generate the server key and a CSR
-openssl genrsa -out tls/server.key 4096
-openssl req -new -key tls/server.key -out tls/server.csr \
-  -subj "/CN=syslog-collector"
-
-# Sign the server certificate with the CA
-openssl x509 -req -days 3650 -in tls/server.csr \
-  -CA tls/ca.crt -CAkey tls/ca.key -CAcreateserial \
-  -out tls/server.crt
+# The server certificate: one year, for the name the hosts connect to. The
+# hosts check that name against the certificate (subjectAltName), so a
+# machine that merely intercepts the connection cannot pose as the collector.
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes \
+  -keyout tls/server.key -out tls/server.csr -subj "/CN=$NAME"
+printf 'subjectAltName=DNS:%s\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n' "$NAME" > tls/server.ext
+openssl x509 -req -days 365 -in tls/server.csr -CA tls/ca.crt -CAkey tls/ca.key \
+  -CAcreateserial -extfile tls/server.ext -out tls/server.crt
 
 chmod 600 tls/server.key tls/ca.key
 ```
+
+Renew `server.crt` (the last three commands) before it expires in a year;
+the hosts keep trusting it as long as the CA is the same. See
+[PQC_ROADMAP.md](../../PQC_ROADMAP.md) for post-quantum certificates.
 
 Copy `tls/ca.crt` to the Ansible controller and add it to `vault/secrets.yml`
 as `vault_syslog_ca_cert` so monitored hosts can verify this server.
@@ -102,7 +111,9 @@ to that host's `vault/secrets.yml` as `vault_syslog_client_cert` /
 `optional-trusted` to `required-trusted` and set `syslog_mtls_enabled: true`
 in `advanced.yml` on each monitored host.
 
-**2. Copy this directory into a git repo the log server can run.**
+**2. Copy this directory into a git repo the log server can run.** Copy it
+with `cp -rL`, so that `host-alert-mail.py` (a link to
+`roles/logging/files/host-alert-mail.py`) becomes a file.
 
 **3. Start the collector:**
 
@@ -129,12 +140,54 @@ docker exec syslog-collector ls /var/log/remote/
 
 ---
 
+## Emailing alerts from the collector
+
+Each monitored host records the alerts it raises (security findings, failed
+updates, backup problems) and forwards them here. By default each host also
+emails them itself. With `alert_email_source: collector` in `features.yml`,
+the hosts stop doing that and this collector sends them instead: an intruder
+with root on a host can then stop alerts that were not yet sent, but not
+those that already reached the collector. Alerts about a full disk or a
+failed syslog-ng are still mailed directly by the host, since they may never
+reach the collector.
+
+The `alert-mailer` service runs the same mailer the hosts use, sending
+straight to your SMTP provider over TLS with its certificate verified. Each
+email carries a summary of the alert and where to read the full report (on
+the host, or here in `host-alerts/`), never the report itself.
+
+1. Copy `alert-mail.conf.example` to `alert-mail.conf` and set the sender,
+   the subject prefix, the recipients (the same people as the hosts'
+   alert addresses) and `ALERT_TO_ALLOWED`. Alerts addressed to someone by
+   name (a project's admins) are sent only to addresses it allows, so a
+   compromised host cannot use the collector to mail anyone else.
+2. Put the SMTP App Password, on one line, in `smtp-password`
+   (`chmod 600`), and the server and account in `.env`:
+
+   ```bash
+   ALERT_SMTP=smtp.gmail.com:587      # host:port
+   ALERT_SMTP_TLS=starttls             # or ssl for port 465
+   ALERT_SMTP_USER=you@gmail.com
+   ```
+
+3. Start it: `docker compose --profile alert-mail up -d`, then set
+   `alert_email_source: collector` and run the playbook with
+   `--tags logging`.
+
+Check it with `docker logs syslog-alert-mailer`: it names the file it follows
+and each alert it could not send (it retries every minute). The alert files
+follow the same retention as the other logs below.
+
+---
+
 ## Directory structure
 
 ```
 docs/syslog-collector/
-├── docker-compose.yml    # syslog-ng receiver stack
-├── syslog-ng.conf        # TLS source, per-host file destination
+├── docker-compose.yml    # syslog-ng receiver stack, optional alert-mailer
+├── syslog-ng.conf        # TLS source, per-host files, the daily alert file
+├── host-alert-mail.py    # link to the hosts' mailer (roles/logging/files/)
+├── alert-mail.conf.example   # alert-mailer settings (copy to alert-mail.conf)
 └── tls/                  # Created during setup (not committed)
     ├── ca.crt            # CA certificate — copy to vault/secrets.yml
     ├── ca.key            # CA private key — keep secret, not in vault

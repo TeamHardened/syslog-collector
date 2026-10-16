@@ -16,11 +16,18 @@
 # Usage:
 #   # Generate TLS certificates first — see README.md
 #   docker compose up -d
+#   # To email the hosts' alerts from here (alert_email_source: collector):
+#   docker compose --profile alert-mail up -d
+#
+# Images are pinned by tag AND digest: a tag can be republished with other
+# content (as happened to Trivy's images in March 2026), a digest cannot.
+# To upgrade, pick a release at least 7 days old, then read its digest with
+#   docker buildx imagetools inspect <image>:<tag>
 
 services:
 
   syslog-ng:
-    image: balabit/syslog-ng:latest
+    image: balabit/syslog-ng:4.11.0@sha256:c652345a143843731037863abc6bfd75da5ddaf618a94ca42147fa2d59fbcf89
     container_name: syslog-collector
     restart: unless-stopped
     security_opt:
@@ -37,6 +44,48 @@ services:
       timeout: 5s
       retries: 3
 
+  # Emails the alerts the hosts send (one summary per alert, never the
+  # report), when they set alert_email_source: collector. The same mailer
+  # the logging role runs on each host (host-alert-mail.py, a link to
+  # roles/logging/files/), sending straight to your SMTP provider over
+  # verified TLS. Settings: alert-mail.conf and .env (see README.md).
+  alert-mailer:
+    profiles: [alert-mail]
+    image: python:3.14.8-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170
+    container_name: syslog-alert-mailer
+    restart: unless-stopped
+    depends_on: [syslog-ng]
+    # It reads the alert files and talks to the SMTP provider; nothing else.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - syslog_data:/var/log/remote:ro
+      - mailer_state:/state
+      - ./host-alert-mail.py:/app/host-alert-mail.py:ro
+      - ./alert-mail.conf:/etc/alert-mail.conf:ro
+    secrets:
+      - smtp_password
+    command:
+      - python3
+      - -I
+      - /app/host-alert-mail.py
+      - --log-pattern=/var/log/remote/host-alerts/%Y-%m-%d.log
+      - --state=/state/position
+      - --conf=/etc/alert-mail.conf
+      - --max-per-hour=${ALERT_MAX_PER_HOUR:-30}
+      - --smtp=${ALERT_SMTP:?set ALERT_SMTP (host:port) in .env}
+      - --smtp-tls=${ALERT_SMTP_TLS:-starttls}
+      - --smtp-user=${ALERT_SMTP_USER:?set ALERT_SMTP_USER in .env}
+      - --smtp-password-file=/run/secrets/smtp_password
+
+secrets:
+  smtp_password:
+    file: ./smtp-password # the SMTP App Password, one line; never commit it
+
 volumes:
   syslog_data:
+    driver: local
+  mailer_state:
     driver: local
