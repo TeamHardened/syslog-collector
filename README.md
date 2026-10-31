@@ -32,14 +32,14 @@ cannot destroy forensic evidence by deleting or altering local logs.
 
 ### On each monitored host (via Ansible)
 
-In `features.yml`:
+In the deployment's `settings.yml`:
 
 ```yaml
 syslog_remote_host: "100.x.x.x"    # Tailscale IP of this log server
 syslog_remote_port: 6514            # RFC 5425 default
 ```
 
-In `vault/secrets.yml`:
+In `secrets.yml`:
 
 ```yaml
 vault_syslog_ca_cert: |
@@ -48,7 +48,7 @@ vault_syslog_ca_cert: |
   -----END CERTIFICATE-----
 ```
 
-For mutual TLS (optional, stronger), also in `vault/secrets.yml`:
+For mutual TLS (optional, stronger), also in `secrets.yml`:
 
 ```yaml
 vault_syslog_client_cert: |
@@ -61,7 +61,7 @@ vault_syslog_client_key: |
   -----END PRIVATE KEY-----
 ```
 
-And in `advanced.yml`:
+And in the deployment's `settings.yml`:
 
 ```yaml
 syslog_mtls_enabled: true
@@ -104,14 +104,14 @@ Renew `server.crt` (the last three commands) before it expires in a year;
 the hosts keep trusting it as long as the CA is the same. See
 [PQC_ROADMAP.md](../../PQC_ROADMAP.md) for post-quantum certificates.
 
-Copy `tls/ca.crt` to the Ansible controller and add it to `vault/secrets.yml`
+Copy `tls/ca.crt` to the Ansible controller and add it to `secrets.yml`
 as `vault_syslog_ca_cert` so monitored hosts can verify this server.
 
 **For mTLS** — generate one client cert per monitored host and add the key pair
-to that host's `vault/secrets.yml` as `vault_syslog_client_cert` /
+to that host's `secrets.yml` as `vault_syslog_client_cert` /
 `vault_syslog_client_key`. Then change `peer-verify` in `syslog-ng.conf` from
 `optional-trusted` to `required-trusted` and set `syslog_mtls_enabled: true`
-in `advanced.yml` on each monitored host.
+in the deployment's `settings.yml` on each monitored host.
 
 **2. Copy this directory into a git repo the log server can run.** Copy it
 with `cp -rL`, so that `host-alert-mail.py` (a link to
@@ -146,7 +146,7 @@ docker exec syslog-collector ls /var/log/remote/
 
 Each monitored host records the alerts it raises (security findings, failed
 updates, backup problems) and forwards them here. By default each host also
-emails them itself. With `alert_email_source: collector` in `features.yml`,
+emails them itself. With `alert_email_source: collector` in the deployment's `settings.yml`,
 the hosts stop doing that and this collector sends them instead: an intruder
 with root on a host can then stop alerts that were not yet sent, but not
 those that already reached the collector. Alerts about a full disk or a
@@ -191,7 +191,7 @@ docs/syslog-collector/
 ├── host-alert-mail.py    # link to the hosts' mailer (roles/logging/files/)
 ├── alert-mail.conf.example   # alert-mailer settings (copy to alert-mail.conf)
 └── tls/                  # Created during setup (not committed)
-    ├── ca.crt            # CA certificate — copy to vault/secrets.yml
+    ├── ca.crt            # CA certificate — copy to secrets.yml
     ├── ca.key            # CA private key — keep secret, not in vault
     ├── server.crt        # Server certificate
     └── server.key        # Server private key
