@@ -9,8 +9,8 @@
 # cannot destroy evidence by deleting local logs.
 #
 # Prerequisites on each monitored host (via Ansible):
-#   - syslog_remote_host: "COLLECTOR_IP_OR_HOSTNAME" in features.yml
-#   - syslog_remote_port: 6514 in features.yml (RFC 5425 default)
+#   - syslog_remote_host: "COLLECTOR_IP_OR_HOSTNAME" in settings.yml
+#   - syslog_remote_port: 6514 in settings.yml (RFC 5425 default)
 #   - vault_syslog_ca_cert in vault/secrets.yml (CA that signed this server's cert)
 #
 # Usage:
