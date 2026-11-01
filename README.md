@@ -185,7 +185,7 @@ follow the same retention as the other logs below.
 ## Directory structure
 
 ```
-docs/syslog-collector/
+samples/syslog-collector/
 ├── docker-compose.yml    # syslog-ng receiver stack, optional alert-mailer
 ├── syslog-ng.conf        # TLS source, per-host files, the daily alert file
 ├── host-alert-mail.py    # link to the hosts' mailer (roles/logging/files/)
