@@ -1,0 +1,2 @@
+# Files the README has you create, holding the SMTP login and the CA's and server's private keys: never committed.
+.env alert-mail.conf tls/
