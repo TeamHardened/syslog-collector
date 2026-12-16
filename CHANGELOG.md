@@ -2,6 +2,10 @@
 
 Changes to this baseline, newest first. Each version is a tag (`vX.Y.Z`). TeamHardened pins one of them; its own [CHANGELOG 🡽](https://codefloe.com/TeamHardened/TeamHardened/src/branch/master/CHANGELOG.md) says when it moves to a newer one and what that changes on its hosts.
 
+## v1.0.2 (2026-12-16)
+
+- Fixed: v1.0.1's `.gitignore` held the three names on one line, so it ignored none of them. Each is now a line of its own.
+
 ## v1.0.1 (2026-12-16)
 
 - `.gitignore` now lists `.env`, `alert-mail.conf`, `tls/`, which the README has you create and which hold the SMTP login and the CA's and server's private keys. Before, a clone could commit them by accident.
