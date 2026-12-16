@@ -46,8 +46,8 @@ services:
 
   # Emails the alerts the hosts send (one summary per alert, never the
   # report), when they set alert_email_source: collector. The same mailer
-  # the logging role runs on each host (host-alert-mail.py, a link to
-  # roles/logging/files/), sending straight to your SMTP provider over
+  # TeamHardened's logging role runs on each host (host-alert-mail.py, a
+  # copy kept identical to that role's), sending straight to your SMTP provider over
   # verified TLS. Settings: alert-mail.conf and .env (see README.md).
   alert-mailer:
     profiles: [alert-mail]

@@ -1,8 +1,8 @@
 # Remote Syslog Collector
 
-This directory contains a Docker Compose stack that runs a syslog-ng receiver
+This repository holds a Docker Compose stack that runs a syslog-ng receiver
 on a **separate machine** (log server or spare host) and accepts TLS-encrypted
-syslog streams from the monitored hosts provisioned by this playbook.
+syslog streams from the monitored hosts provisioned by TeamHardened.
 
 ```
 Monitored host                         Log server
@@ -19,9 +19,11 @@ cannot destroy forensic evidence by deleting or altering local logs.
 
 ---
 
+> **About this repository.** A hardened baseline for a central syslog collector with its alert mailer, usable on its own on any host with Docker or Podman. It is one of the samples of [TeamHardened 🡽](https://codefloe.com/TeamHardened/TeamHardened), which runs it as a rootless project in an account of its own, with firewall rules for that account and updates that roll back on failure; nothing here needs it. Versions are tagged (`v1.0.0`, …) and listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## Prerequisites
 
-**Container runtime.** This stack is written for Docker Compose (`docker compose`) on a root Docker daemon. If this machine is provisioned by this playbook, it runs Compose projects rootless (on Podman by default, or Docker), so either first adapt the stack as [Writing Compose files for a rootless host](../../roles/projects/README.md#writing-compose-files-for-a-rootless-host) describes (ports below 1024, host networking and kernel tuning are what usually need changes), or give the machine `container_platform: docker_root` (in `host_vars/<host>.yml`) and run the stack yourself on the root daemon that mode installs, opening its ports with UFW route rules ([docker](../../roles/docker/README.md#published-ports)).
+**Container runtime.** This stack is written for Docker Compose (`docker compose`) on a root Docker daemon. If this machine is provisioned by TeamHardened, it runs Compose projects rootless (on Podman by default, or Docker), so either first adapt the stack as [Writing Compose files for a rootless host 🡽](https://codefloe.com/TeamHardened/TeamHardened/src/branch/master/roles/projects/README.md#writing-compose-files-for-a-rootless-host) describes (ports below 1024, host networking and kernel tuning are what usually need changes), or give the machine `container_platform: docker_root` (in `host_vars/<host>.yml`) and run the stack yourself on the root daemon that mode installs, opening its ports with UFW route rules ([docker 🡽](https://codefloe.com/TeamHardened/TeamHardened/src/branch/master/roles/docker/README.md#published-ports)).
 
 ### On this log server
 
@@ -102,7 +104,7 @@ chmod 600 tls/server.key tls/ca.key
 
 Renew `server.crt` (the last three commands) before it expires in a year;
 the hosts keep trusting it as long as the CA is the same. See
-[PQC_ROADMAP.md](../../PQC_ROADMAP.md) for post-quantum certificates.
+[PQC_ROADMAP.md 🡽](https://codefloe.com/TeamHardened/TeamHardened/src/branch/master/PQC_ROADMAP.md) for post-quantum certificates.
 
 Copy `tls/ca.crt` to the Ansible controller and add it to `secrets.yml`
 as `vault_syslog_ca_cert` so monitored hosts can verify this server.
@@ -113,9 +115,8 @@ to that host's `secrets.yml` as `vault_syslog_client_cert` /
 `optional-trusted` to `required-trusted` and set `syslog_mtls_enabled: true`
 in the deployment's `settings.yml` on each monitored host.
 
-**2. Copy this directory into a git repo the log server can run.** Copy it
-with `cp -rL`, so that `host-alert-mail.py` (a link to
-`roles/logging/files/host-alert-mail.py`) becomes a file.
+**2. Put this repository on the log server**: clone it there, or run it as a
+TeamHardened projects entry.
 
 **3. Start the collector:**
 
@@ -185,10 +186,10 @@ follow the same retention as the other logs below.
 ## Directory structure
 
 ```
-samples/syslog-collector/
+syslog-collector/
 ├── docker-compose.yml    # syslog-ng receiver stack, optional alert-mailer
 ├── syslog-ng.conf        # TLS source, per-host files, the daily alert file
-├── host-alert-mail.py    # link to the hosts' mailer (roles/logging/files/)
+├── host-alert-mail.py    # the mailer TeamHardened's hosts run (a copy, kept identical)
 ├── alert-mail.conf.example   # alert-mailer settings (copy to alert-mail.conf)
 └── tls/                  # Created during setup (not committed)
     ├── ca.crt            # CA certificate — copy to secrets.yml
