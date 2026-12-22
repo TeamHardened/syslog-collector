@@ -27,7 +27,7 @@
 services:
 
   syslog-ng:
-    image: balabit/syslog-ng:4.11.0@sha256:c652345a143843731037863abc6bfd75da5ddaf618a94ca42147fa2d59fbcf89
+    image: balabit/syslog-ng:4.13.1@sha256:2538ac28268ed64b9593bbe9f5d6b7d8c92228f32d254780c6903dab34303ab0
     container_name: syslog-collector
     restart: unless-stopped
     security_opt:
