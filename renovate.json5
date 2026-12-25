@@ -1,0 +1,9 @@
+// Renovate proposes each new release of the images this sample's Compose
+// files pin, as a pull request to review; Codefloe's hosted bot runs it.
+// The settings are the ones every TeamHardened sample shares, kept in one
+// place:
+// https://codefloe.com/TeamHardened/TeamHardened/src/branch/master/ci/renovate-samples.json5
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["local>TeamHardened/TeamHardened//ci/renovate-samples.json5"],
+}
